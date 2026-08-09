@@ -1,0 +1,195 @@
+<div class="page-shell">
+  <header class="hero panel">
+    <p class="eyebrow">Angular interview assignment</p>
+    <div class="hero-copy">
+      <div>
+        <h1>Signals-first support queue</h1>
+        <p>
+          Finish the missing signal logic in the store. The UI is already wired to the state API, but several features are intentionally incomplete.
+        </p>
+      </div>
+
+      <div class="assignment-card">
+        <h2>Expected focus</h2>
+        <ul>
+          <li>Writable signals for local state</li>
+          <li>Computed signals for filters and summary values</li>
+          <li>Effects for persistence side effects</li>
+          <li>Immutable updates for nested ticket changes</li>
+        </ul>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="panel board-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Queue dashboard</p>
+          <h2>Customer operations backlog</h2>
+        </div>
+
+        <button class="ghost-button" type="button" (click)="store.resetFilters()">Reset filters</button>
+      </div>
+
+      <div class="filters-grid">
+        <label class="field">
+          <span>Search</span>
+          <input
+            type="search"
+            placeholder="Customer or topic"
+            [value]="store.searchTerm()"
+            (input)="updateSearchTerm($event)"
+          />
+        </label>
+
+        <label class="field">
+          <span>Status</span>
+          <select [value]="store.selectedStatus()" (change)="updateSelectedStatus($event)">
+            <option value="all">All</option>
+            <option value="new">New</option>
+            <option value="in-progress">In progress</option>
+            <option value="blocked">Blocked</option>
+            <option value="done">Done</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Minimum amount</span>
+          <input
+            type="range"
+            min="0"
+            max="25000"
+            step="500"
+            [value]="store.minimumAmount()"
+            (input)="updateMinimumAmount($event)"
+          />
+          <strong>{{ store.minimumAmount() | currency: 'EUR' : 'symbol' : '1.0-0' }}</strong>
+        </label>
+
+        <label class="checkbox-field">
+          <span>
+            <input
+              type="checkbox"
+              [checked]="store.onlyHighPriority()"
+              (change)="updateOnlyHighPriority($event)"
+            />
+            Only high priority tickets
+          </span>
+        </label>
+      </div>
+
+      <div class="summary-grid">
+        <article class="summary-card">
+          <span>Total tickets</span>
+          <strong>{{ store.summary().total }}</strong>
+        </article>
+
+        <article class="summary-card">
+          <span>Visible tickets</span>
+          <strong>{{ store.summary().visible }}</strong>
+        </article>
+
+        <article class="summary-card">
+          <span>High priority</span>
+          <strong>{{ store.summary().highPriority }}</strong>
+        </article>
+
+        <article class="summary-card">
+          <span>Completion ratio</span>
+          <strong>{{ store.completionRatio() | percent: '1.0-0' }}</strong>
+        </article>
+      </div>
+
+      <p class="summary-banner">{{ store.summary().nextActionLabel }}</p>
+
+      <div class="ticket-list">
+        @for (ticket of store.visibleTickets(); track ticket.id) {
+          <button
+            class="ticket-row"
+            type="button"
+            [class.active]="store.activeTicketId() === ticket.id"
+            (click)="store.selectTicket(ticket.id)"
+          >
+            <div class="ticket-row-main">
+              <div>
+                <p class="ticket-customer">{{ ticket.customer }}</p>
+                <h3>{{ ticket.topic }}</h3>
+              </div>
+              <span class="status-pill status-{{ ticket.status }}">{{ ticket.status | titlecase }}</span>
+            </div>
+
+            <div class="ticket-row-meta">
+              <span class="priority-pill priority-{{ ticket.priority }}">{{ ticket.priority | titlecase }}</span>
+              <span>{{ ticket.owner }}</span>
+              <strong>{{ ticket.amount | currency: 'EUR' : 'symbol' : '1.0-0' }}</strong>
+            </div>
+          </button>
+        } @empty {
+          <div class="empty-state">
+            <h3>No tickets match the active filters</h3>
+            <p>Part of the assignment is to make the filter computation behave correctly.</p>
+          </div>
+        }
+      </div>
+    </section>
+
+    <aside class="panel detail-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Selected ticket</p>
+          <h2>Work item details</h2>
+        </div>
+
+        <button class="primary-button" type="button" (click)="store.markActiveAsDone()">Mark as done</button>
+      </div>
+
+      @if (store.activeTicket(); as ticket) {
+        <section class="detail-stack">
+          <div class="detail-highlight">
+            <span class="priority-pill priority-{{ ticket.priority }}">{{ ticket.priority | titlecase }}</span>
+            <span class="status-pill status-{{ ticket.status }}">{{ ticket.status | titlecase }}</span>
+          </div>
+
+          <div>
+            <h3>{{ ticket.topic }}</h3>
+            <p>{{ ticket.customer }} handled by {{ ticket.owner }}</p>
+          </div>
+
+          <dl class="detail-grid">
+            <div>
+              <dt>Exposure</dt>
+              <dd>{{ ticket.amount | currency: 'EUR' : 'symbol' : '1.0-0' }}</dd>
+            </div>
+            <div>
+              <dt>Updated</dt>
+              <dd>{{ ticket.updatedAt | date: 'mediumDate' }}</dd>
+            </div>
+            <div>
+              <dt>Notes</dt>
+              <dd>{{ ticket.notes.length }}</dd>
+            </div>
+          </dl>
+
+          <label class="field">
+            <span>Add internal note</span>
+            <div class="note-row">
+              <input #noteInput type="text" placeholder="Document the next action" />
+              <button class="primary-button" type="button" (click)="saveNote(noteInput)">Add note</button>
+            </div>
+          </label>
+
+          <div class="notes-stack">
+            <h4>Timeline</h4>
+
+            @for (note of ticket.notes; track note) {
+              <p>{{ note }}</p>
+            } @empty {
+              <p>No notes yet.</p>
+            }
+          </div>
+        </section>
+      }
+    </aside>
+  </main>
+</div>

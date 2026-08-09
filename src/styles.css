@@ -1,0 +1,19 @@
+html {
+	color-scheme: light;
+}
+
+body {
+	margin: 0;
+	font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+	background: #eef3f8;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+button,
+input,
+select {
+	font: inherit;
+}
