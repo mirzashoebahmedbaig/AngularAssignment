@@ -10,6 +10,7 @@ describe('SupportQueueStore assignment', () => {
 
     TestBed.configureTestingModule({});
     store = TestBed.inject(SupportQueueStore);
+    TestBed.tick();
   });
 
   it('filters visible tickets using every active filter signal', () => {
@@ -48,7 +49,7 @@ describe('SupportQueueStore assignment', () => {
     store.setSearchTerm('luna');
     store.setOnlyHighPriority(true);
     store.addInternalNote('Called customer back before lunch.');
-
+    TestBed.tick();
     expect(store.activeTicket()?.notes.at(-1)).toBe('Called customer back before lunch.');
     expect(localStorage.getItem('support-queue-filters')).toBe(
       JSON.stringify({
@@ -59,4 +60,40 @@ describe('SupportQueueStore assignment', () => {
       }),
     );
   });
+
+  it('should do nothing when no selected active ticket exists on addInternalNote', () => {
+    store.selectTicket(999); // assuming 999 is an ID that doesn't exist
+    store.addInternalNote('This note should not be added.');
+    expect(store.activeTicket()).toBeNull();
+  });
+
+  it('should do nothing when no selected active ticket exists on markActiveDone', () => {
+    store.selectTicket(999); // assuming 999 is an ID that doesn't exist
+    store.markActiveAsDone();
+    expect(store.activeTicket()).toBeNull();
+  });
+
+  it('should reset filters correctly', () => {
+    store.setSearchTerm('luna');
+    store.setSelectedStatus('in-progress');
+    store.setMinimumAmount(5000);
+    store.setOnlyHighPriority(true);
+
+    store.resetFilters();
+
+    expect(store.searchTerm()).toBe('');
+    expect(store.selectedStatus()).toBe('all');
+    expect(store.minimumAmount()).toBe(0);
+    expect(store.onlyHighPriority()).toBe(false);
+  });
+
+  it('should set nextActionLabel to not found if no visible tickets exist', () => {
+    store.setSearchTerm('non-existent-ticket');
+    expect(store.summary().visible).toBe(0);
+    expect(store.summary().highPriority).toBe(0);
+    expect(store.summary().blocked).toBe(0);
+    expect(store.summary().nextActionLabel).toBe('No tickets to display');
+  });
+
 });
+
