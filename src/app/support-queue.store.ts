@@ -10,8 +10,10 @@ import { INITIAL_TICKETS } from './support-queue.seed';
 
 @Injectable({ providedIn: 'root' })
 export class SupportQueueStore {
+  private static readonly FILTER_STORAGE_KEY = 'support-queue-filters';
 
-    constructor() {
+  constructor() {
+    this.onPageRefreshSetFiltersFromLocalStorage();
     effect(() => {
       const updatedSnapshot: PersistedQueueFilters = {
         searchTerm: this.searchTerm(),
@@ -38,7 +40,7 @@ export class SupportQueueStore {
 
   readonly visibleTickets = computed(() => {
     const filteredTickets = this.tickets().filter((ticket: SupportTicket) => {
-      
+
       const matchesSearch = ticket.customer.toLowerCase().includes(this.searchTerm().toLowerCase()) ||
         ticket.topic.toLowerCase().includes(this.searchTerm().toLowerCase()) ||
         ticket.priority.toLowerCase().includes(this.searchTerm().toLowerCase()) ||
@@ -65,7 +67,7 @@ export class SupportQueueStore {
 
   readonly completionRatio = computed(() => this.visibleTickets().filter((t) => t.status === 'done').length / (this.visibleTickets().length));
 
-  private static readonly FILTER_STORAGE_KEY = 'support-queue-filters';
+
   private snapshot: PersistedQueueFilters = {
     searchTerm: this.searchTerm(),
     selectedStatus: this.selectedStatus(),
@@ -74,14 +76,14 @@ export class SupportQueueStore {
   }
 
   onPageRefreshSetFiltersFromLocalStorage() {
-      const storedSnapshot = localStorage.getItem(SupportQueueStore.FILTER_STORAGE_KEY);
-      if (storedSnapshot) {
-        const parsedSnapshot = JSON.parse(storedSnapshot);
-        this.searchTerm.set(parsedSnapshot.searchTerm);
-        this.selectedStatus.set(parsedSnapshot.selectedStatus);
-        this.minimumAmount.set(parsedSnapshot.minimumAmount);
-        this.onlyHighPriority.set(parsedSnapshot.onlyHighPriority);
-      }
+    const storedSnapshot = localStorage.getItem(SupportQueueStore.FILTER_STORAGE_KEY);
+    if (storedSnapshot) {
+      const parsedSnapshot = JSON.parse(storedSnapshot);
+      this.searchTerm.set(parsedSnapshot.searchTerm);
+      this.selectedStatus.set(parsedSnapshot.selectedStatus);
+      this.minimumAmount.set(parsedSnapshot.minimumAmount);
+      this.onlyHighPriority.set(parsedSnapshot.onlyHighPriority);
+    }
   }
 
   setSearchTerm(value: string): void {
