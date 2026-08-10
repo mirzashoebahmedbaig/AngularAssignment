@@ -135,14 +135,18 @@
     </section>
 
     <aside class="panel detail-panel">
-      <div class="panel-heading">
-        <div>
-          <p class="eyebrow">Selected ticket</p>
-          <h2>Work item details</h2>
-        </div>
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Selected ticket</p>
+            <h2>Work item details</h2>
+          </div>
 
-        <button class="primary-button" type="button" (click)="store.markActiveAsDone()">Mark as done</button>
-      </div>
+          @if(store.activeTicket(); as ticket) {
+            @if(ticket.status !== 'done') {
+              <button class="primary-button" type="button" (click)="store.markActiveAsDone()">Mark as done</button>
+            }
+          }
+        </div>
 
       @if (store.activeTicket(); as ticket) {
         <section class="detail-stack">
