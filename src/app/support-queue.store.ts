@@ -11,17 +11,20 @@ import { INITIAL_TICKETS } from './support-queue.seed';
 @Injectable({ providedIn: 'root' })
 export class SupportQueueStore {
 
-    constructor() {
+  private static readonly FILTER_STORAGE_KEY = 'support-queue-filters';
+
+  constructor() {
+    this.restoreFiltersFromLocalStorage();
+
     effect(() => {
       const updatedSnapshot: PersistedQueueFilters = {
         searchTerm: this.searchTerm(),
         selectedStatus: this.selectedStatus(),
         minimumAmount: this.minimumAmount(),
         onlyHighPriority: this.onlyHighPriority(),
-      }
-      this.snapshot = updatedSnapshot;
+      };
 
-      localStorage?.setItem(SupportQueueStore.FILTER_STORAGE_KEY, JSON.stringify(this.snapshot));
+      localStorage?.setItem(SupportQueueStore.FILTER_STORAGE_KEY, JSON.stringify(updatedSnapshot));
     });
   }
 
@@ -37,51 +40,72 @@ export class SupportQueueStore {
   );
 
   readonly visibleTickets = computed(() => {
+    const normalizedSearchTerm = this.searchTerm().toLowerCase();
+    const status = this.selectedStatus();
+    const minimumAmount = this.minimumAmount();
+    const onlyHighPriority = this.onlyHighPriority();
+
     const filteredTickets = this.tickets().filter((ticket: SupportTicket) => {
-      
-      const matchesSearch = ticket.customer.toLowerCase().includes(this.searchTerm().toLowerCase()) ||
-        ticket.topic.toLowerCase().includes(this.searchTerm().toLowerCase()) ||
-        ticket.priority.toLowerCase().includes(this.searchTerm().toLowerCase()) ||
-        ticket.owner.toLowerCase().includes(this.searchTerm().toLowerCase());
+      const matchesSearch =
+        ticket.customer.toLowerCase().includes(normalizedSearchTerm) ||
+        ticket.topic.toLowerCase().includes(normalizedSearchTerm) ||
+        ticket.priority.toLowerCase().includes(normalizedSearchTerm) ||
+        ticket.owner.toLowerCase().includes(normalizedSearchTerm);
 
-      const matchesStatus = this.selectedStatus() === 'all' || ticket.status === this.selectedStatus();
-      const matchesAmount = ticket.amount >= this.minimumAmount();
-      const matchesPriority = !this.onlyHighPriority() || ticket.priority === 'high';
+      const matchesStatus = status === 'all' || ticket.status === status;
+      const matchesAmount = ticket.amount >= minimumAmount;
+      const matchesPriority = !onlyHighPriority || ticket.priority === 'high';
 
-      return matchesStatus && matchesAmount && matchesPriority
-        && matchesSearch;
+      return matchesStatus && matchesAmount && matchesPriority && matchesSearch;
     });
+
     return filteredTickets;
   });
 
-  readonly summary = computed<QueueSummary>(() => ({
-    total: this.tickets().length,
-    visible: this.visibleTickets().length,
-    highPriority: this.visibleTickets().filter((t) => t.priority === 'high').length,
-    blocked: this.visibleTickets().filter((t) => t.status === 'blocked').length,
-    totalAmount: this.visibleTickets().reduce((sum, ticket) => sum + ticket.amount, 0),
-    nextActionLabel: this.visibleTickets().length === 0 ? 'No tickets to display' : 'Review ' + this.visibleTickets().filter((t) => t.status === 'new').length + ' newly created tickets.',
-  }));
+  readonly summary = computed<QueueSummary>(() => {
+    const visibleTickets = this.visibleTickets();
+    const newTicketCount = visibleTickets.filter((t) => t.status === 'new').length;
 
-  readonly completionRatio = computed(() => this.visibleTickets().filter((t) => t.status === 'done').length / (this.visibleTickets().length));
+    return {
+      total: this.tickets().length,
+      visible: visibleTickets.length,
+      highPriority: visibleTickets.filter((t) => t.priority === 'high').length,
+      blocked: visibleTickets.filter((t) => t.status === 'blocked').length,
+      totalAmount: visibleTickets.reduce((sum, ticket) => sum + ticket.amount, 0),
+      nextActionLabel:
+        visibleTickets.length === 0
+          ? 'No tickets to display'
+          : `Review ${newTicketCount} newly created tickets.`,
+    };
+  });
 
-  private static readonly FILTER_STORAGE_KEY = 'support-queue-filters';
-  private snapshot: PersistedQueueFilters = {
-    searchTerm: this.searchTerm(),
-    selectedStatus: this.selectedStatus(),
-    minimumAmount: this.minimumAmount(),
-    onlyHighPriority: this.onlyHighPriority(),
+  readonly completionRatio = computed(() => {
+    const visibleTickets = this.visibleTickets();
+    const doneCount = visibleTickets.filter((t) => t.status === 'done').length;
+
+    return doneCount / visibleTickets.length;
+  });
+
+  private restoreFiltersFromLocalStorage(): void {
+    const storedSnapshot = localStorage?.getItem(SupportQueueStore.FILTER_STORAGE_KEY);
+    if (!storedSnapshot) {
+      return;
+    }
+
+    try {
+      const parsedSnapshot = JSON.parse(storedSnapshot) as Partial<PersistedQueueFilters>;
+
+      this.searchTerm.set(parsedSnapshot.searchTerm ?? '');
+      this.selectedStatus.set(parsedSnapshot.selectedStatus ?? 'all');
+      this.minimumAmount.set(parsedSnapshot.minimumAmount ?? 0);
+      this.onlyHighPriority.set(parsedSnapshot.onlyHighPriority ?? false);
+    } catch {
+      localStorage?.removeItem(SupportQueueStore.FILTER_STORAGE_KEY);
+    }
   }
 
-  onPageRefreshSetFiltersFromLocalStorage() {
-      const storedSnapshot = localStorage.getItem(SupportQueueStore.FILTER_STORAGE_KEY);
-      if (storedSnapshot) {
-        const parsedSnapshot = JSON.parse(storedSnapshot);
-        this.searchTerm.set(parsedSnapshot.searchTerm);
-        this.selectedStatus.set(parsedSnapshot.selectedStatus);
-        this.minimumAmount.set(parsedSnapshot.minimumAmount);
-        this.onlyHighPriority.set(parsedSnapshot.onlyHighPriority);
-      }
+  onPageRefreshSetFiltersFromLocalStorage(): void {
+    this.restoreFiltersFromLocalStorage();
   }
 
   setSearchTerm(value: string): void {
@@ -105,7 +129,7 @@ export class SupportQueueStore {
   }
 
   resetFilters(): void {
-    this.searchTerm.set("");
+    this.searchTerm.set('');
     this.selectedStatus.set('all');
     this.minimumAmount.set(0);
     this.onlyHighPriority.set(false);
