@@ -11,9 +11,6 @@ import { SupportQueueStore } from './support-queue.store';
 })
 export class App {
   protected readonly store = inject(SupportQueueStore);
-  constructor() {
-    this.store.onPageRefreshSetFiltersFromLocalStorage();
-  }
 
   protected updateSearchTerm(event: Event): void {
     this.store.setSearchTerm((event.target as HTMLInputElement).value);
@@ -44,6 +41,3 @@ export class App {
     noteInput.value = '';
   }
 }
-
-
-
